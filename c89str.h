@@ -5629,33 +5629,51 @@ C89STR_API errno_t c89str_lexer_next(c89str_lexer* pLexer)
 
         /* It's not whitespace, new line nor a comment. Check if it's a string. We support both double and single quoted strings. */
         if (txt[off] == '\"') {
+            size_t stringBeg = off;
+
             off += 1;
             for (; off < len; off += 1) {
                 if (txt[off] == '\"') {
-                    /* Could be the end of the string. Need to check that this double-quote is escaped. If so we continue, otherwise we have reached the end. */
-                    C89STR_ASSERT(off > 0);
-                    if (txt[off-1] != '\\') {
-                        /* It's not an escaped double quote which means we've reached the end. */
+                    size_t slashCount = 0;
+                    size_t slashOff = off;
+
+                    while (slashOff > stringBeg && txt[slashOff - 1] == '\\') {
+                        slashCount += 1;
+                        slashOff -= 1;
+                    }
+
+                    if ((slashCount & 1) == 0) {
                         off += 1;
                         return c89str_lexer_set_token(pLexer, c89str_token_type_string_double, (off - pLexer->textOff));
                     }
                 }
             }
+
+            return c89str_lexer_set_error(pLexer, len - pLexer->textOff);
         }
 
         if (txt[off] == '\'') {
+            size_t stringBeg = off;
+
             off += 1;
             for (; off < len; off += 1) {
                 if (txt[off] == '\'') {
-                    /* Could be the end of the string. Need to check that this double-quote is escaped. If so we continue, otherwise we have reached the end. */
-                    C89STR_ASSERT(off > 0);
-                    if (txt[off-1] != '\\') {
-                        /* It's not an escaped double quote which means we've reached the end. */
+                    size_t slashCount = 0;
+                    size_t slashOff = off;
+
+                    while (slashOff > stringBeg && txt[slashOff - 1] == '\\') {
+                        slashCount += 1;
+                        slashOff -= 1;
+                    }
+
+                    if ((slashCount & 1) == 0) {
                         off += 1;
-                        return c89str_lexer_set_token(pLexer, c89str_token_type_string_double, (off - pLexer->textOff));
+                        return c89str_lexer_set_token(pLexer, c89str_token_type_string_single, (off - pLexer->textOff));
                     }
                 }
             }
+
+            return c89str_lexer_set_error(pLexer, len - pLexer->textOff);
         }
 
         /* It's not whitespace, new line, comment, nor a string. Check if it's a number. Using a switch here so we can do a convenient fall-through for handling the 0 special case. */
